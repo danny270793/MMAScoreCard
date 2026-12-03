@@ -5,5 +5,6 @@
   "loadMore": {"en": "Load older events", "es": "Cargar eventos anteriores"},
   "searchFightsHint": {"en": "Search fighters or divisions", "es": "Buscar peleadores o divisiones"},
   "searchHistoryHint": {"en": "Search opponents or events", "es": "Buscar rivales o eventos"},
+  "offlineBanner": {"en": "Offline, showing saved data", "es": "Sin conexión, mostrando datos guardados"},
   "searchTabPrompt": {"en": "Upcoming and loaded past events", "es": "Próximos y eventos pasados cargados"}
 }
