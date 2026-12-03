@@ -42,8 +42,31 @@ final class EventsStore {
   private(set) var pastFailed = false
   private var pastStarted = false
 
+  /// False while the device has no connection; the app then shows its saved copy.
+  private(set) var isOnline = true
+  @ObservationIgnored private var networkTask: Task<Void, Never>?
+
   init(repo: EventsRepository = .live()) {
     self.repo = repo
+  }
+
+  /// Follows the connection: the banner shows while offline, and coming back
+  /// online reads the lists again so the device copy catches up. There is no
+  /// outbox: the app has nothing the user writes.
+  func watchNetwork() {
+    guard networkTask == nil, repo.readsFromBackend else { return }
+    networkTask = Task {
+      await ConnectivityTracker.watch(
+        NetworkMonitor().updates,
+        onChange: { online in await MainActor.run { self.isOnline = online } },
+        onReconnect: { await self.refreshAfterReconnect() })
+    }
+  }
+
+  /// Reads the lists again from the backend without asking it to re-scrape.
+  func refreshAfterReconnect() async {
+    await loadUpcoming()
+    if pastStarted { await loadPastPage(1) }
   }
 
   func loadUpcoming(refresh: Bool = false) async {
