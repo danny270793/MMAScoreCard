@@ -47,6 +47,8 @@ struct MainTabView: View {
     }
     .environment(chrome)
     .tabBarMinimizeBehavior(.onScrollDown)
+    .safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() }
+    .task { store.watchNetwork() }
     .task { await store.loadUpcoming() }
     .task { await store.loadPast() }
   }
@@ -167,5 +169,23 @@ extension View {
       .navigationDestination(for: FightRoute.self) { FightDetailView(event: $0.event, fight: $0.fight) }
       .navigationDestination(for: FighterRoute.self) { FighterDetailView(route: $0) }
       .navigationDestination(for: BrowseItemRoute.self) { BrowseItemView(route: $0) }
+  }
+}
+
+/// A thin strip at the top of the app, shown only while the device is offline
+/// (the lists then come from the saved copy).
+struct OfflineBanner: View {
+  @Environment(EventsStore.self) private var store
+
+  var body: some View {
+    if !store.isOnline {
+      Label(L("offlineBanner"), systemImage: "wifi.slash")
+        .font(.footnote.weight(.medium))
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 6)
+        .background(.gray.opacity(0.18))
+        .foregroundStyle(.gray)
+        .transition(.move(edge: .top).combined(with: .opacity))
+    }
   }
 }
