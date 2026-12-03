@@ -25,14 +25,14 @@ struct MainTabView: View {
   var body: some View {
     TabView(selection: selection) {
       Tab(L("tabUpcoming"), systemImage: "calendar", value: 0) {
-        NavigationStack { UpcomingEventsView().eventDestinations() }.environment(\.tabID, 0)
+        NavigationStack { UpcomingEventsView().safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() }.eventDestinations() }.environment(\.tabID, 0)
       }
       Tab(L("tabPast"), systemImage: "clock.arrow.trianglehead.counterclockwise.rotate.90", value: 1) {
-        NavigationStack { PastEventsView().eventDestinations() }.environment(\.tabID, 1)
+        NavigationStack { PastEventsView().safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() }.eventDestinations() }.environment(\.tabID, 1)
       }
       if store.repo.readsFromBackend {
         Tab(L("tabBrowse"), systemImage: "square.grid.2x2", value: 4) {
-          NavigationStack { BrowseView().eventDestinations() }.environment(\.tabID, 4)
+          NavigationStack { BrowseView().safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() }.eventDestinations() }.environment(\.tabID, 4)
         }
       }
       Tab(L("settings"), systemImage: "gearshape", value: 2) {
@@ -47,7 +47,6 @@ struct MainTabView: View {
     }
     .environment(chrome)
     .tabBarMinimizeBehavior(.onScrollDown)
-    .safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() }
     .task { store.watchNetwork() }
     .task { await store.loadUpcoming() }
     .task { await store.loadPast() }
