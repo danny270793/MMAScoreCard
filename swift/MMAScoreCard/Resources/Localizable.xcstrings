@@ -1455,6 +1455,23 @@
         }
       }
     },
+    "offlineBanner" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline, showing saved data"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin conexión, mostrando datos guardados"
+          }
+        }
+      }
+    },
     "openInSherdog" : {
       "extractionState" : "manual",
       "localizations" : {

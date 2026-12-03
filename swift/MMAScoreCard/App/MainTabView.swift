@@ -25,14 +25,14 @@ struct MainTabView: View {
   var body: some View {
     TabView(selection: selection) {
       Tab(L("tabUpcoming"), systemImage: "calendar", value: 0) {
-        NavigationStack { UpcomingEventsView().eventDestinations() }.environment(\.tabID, 0)
+        NavigationStack { UpcomingEventsView().safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() }.eventDestinations() }.environment(\.tabID, 0)
       }
       Tab(L("tabPast"), systemImage: "clock.arrow.trianglehead.counterclockwise.rotate.90", value: 1) {
-        NavigationStack { PastEventsView().eventDestinations() }.environment(\.tabID, 1)
+        NavigationStack { PastEventsView().safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() }.eventDestinations() }.environment(\.tabID, 1)
       }
       if store.repo.readsFromBackend {
         Tab(L("tabBrowse"), systemImage: "square.grid.2x2", value: 4) {
-          NavigationStack { BrowseView().eventDestinations() }.environment(\.tabID, 4)
+          NavigationStack { BrowseView().safeAreaInset(edge: .top, spacing: 0) { OfflineBanner() }.eventDestinations() }.environment(\.tabID, 4)
         }
       }
       Tab(L("settings"), systemImage: "gearshape", value: 2) {
@@ -47,6 +47,7 @@ struct MainTabView: View {
     }
     .environment(chrome)
     .tabBarMinimizeBehavior(.onScrollDown)
+    .task { store.watchNetwork() }
     .task { await store.loadUpcoming() }
     .task { await store.loadPast() }
   }
@@ -167,5 +168,23 @@ extension View {
       .navigationDestination(for: FightRoute.self) { FightDetailView(event: $0.event, fight: $0.fight) }
       .navigationDestination(for: FighterRoute.self) { FighterDetailView(route: $0) }
       .navigationDestination(for: BrowseItemRoute.self) { BrowseItemView(route: $0) }
+  }
+}
+
+/// A thin strip at the top of the app, shown only while the device is offline
+/// (the lists then come from the saved copy).
+struct OfflineBanner: View {
+  @Environment(EventsStore.self) private var store
+
+  var body: some View {
+    if !store.isOnline {
+      Label(L("offlineBanner"), systemImage: "wifi.slash")
+        .font(.footnote.weight(.medium))
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 6)
+        .background(.gray.opacity(0.18))
+        .foregroundStyle(.gray)
+        .transition(.move(edge: .top).combined(with: .opacity))
+    }
   }
 }
