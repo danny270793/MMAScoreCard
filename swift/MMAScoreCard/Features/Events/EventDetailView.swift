@@ -7,6 +7,7 @@ struct EventDetailView: View {
   @Environment(EventsStore.self) private var store
   let event: MmaEvent
   @State private var fights: Loadable<[EventFight]> = .loading
+  @State private var synced = false
 
   var body: some View {
     List {
@@ -74,7 +75,13 @@ struct EventDetailView: View {
       }
     }
     .refreshable { await load(refresh: true) }
-    .task { if fights.value == nil { await load(refresh: false) } }
+    .task {
+      // The saved card shows at once; the backend is read behind it, once per visit.
+      guard !synced else { return }
+      synced = true
+      if fights.value == nil, let saved = await store.repo.savedEventFights(event.url) { fights = .loaded(saved) }
+      await load(refresh: false)
+    }
   }
 
   private func load(refresh: Bool) async {
