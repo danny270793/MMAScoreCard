@@ -166,10 +166,13 @@ private struct GlobalSearchList: View {
       }
       EventSections(events: results.events)
     } else if failed {
-      ContentUnavailableView(L("searchTabSearchFailed"), systemImage: "wifi.exclamationmark")
-        .listRowBackground(Color.clear)
-    } else if searching {
+      // The server can't be reached: search what is saved on the device instead.
+      localResults
+    } else if searching && store.upcoming.value == nil && store.past.isEmpty {
       ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
+    } else if searching {
+      // The server answer is on its way; meanwhile match what is saved.
+      localResults
     }
   }
 
