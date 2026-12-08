@@ -46,11 +46,25 @@ public struct SupabaseEventsSource: EventsSource, EventsRefreshing {
   private let session: URLSession
   /// Last response of every read, served when Supabase can't be reached.
   private let cache: EventsCache?
+  /// Reads only the saved responses and never touches the network.
+  private let savedOnly: Bool
 
   public init(config: SupabaseConfig, session: URLSession = .shared, cache: EventsCache? = nil) {
+    self.init(config: config, session: session, cache: cache, savedOnly: false)
+  }
+
+  private init(config: SupabaseConfig, session: URLSession, cache: EventsCache?, savedOnly: Bool) {
     self.config = config
     self.session = session
     self.cache = cache
+    self.savedOnly = savedOnly
+  }
+
+  /// The same source answering from the saved responses only: it returns at
+  /// once whatever the connection is, and throws when nothing is saved for
+  /// the request. Screens show this first and then read the real source.
+  public var saved: SupabaseEventsSource {
+    SupabaseEventsSource(config: config, session: session, cache: cache, savedOnly: true)
   }
 
   // MARK: Reads
@@ -88,12 +102,14 @@ public struct SupabaseEventsSource: EventsSource, EventsRefreshing {
   public func eventFights(_ eventUrl: String) async throws -> [EventFight] {
     let fights = try await storedFights(eventUrl)
     guard fights.isEmpty else { return fights }
+    if savedOnly { throw EventsSourceError("Nothing saved for this card") }
     await refreshEvent(eventUrl)
     return try await storedFights(eventUrl)
   }
 
   public func fighterProfile(_ fighterUrl: String) async throws -> FighterProfile {
     if let profile = try await storedProfile(fighterUrl) { return profile }
+    if savedOnly { throw EventsSourceError("Nothing saved for this profile") }
     await refreshFighter(fighterUrl)
     guard let profile = try await storedProfile(fighterUrl) else {
       throw EventsSourceError("Fighter profile not available yet")
@@ -125,8 +141,10 @@ public struct SupabaseEventsSource: EventsSource, EventsRefreshing {
   }
 
   /// Every stored event matching the name, headline, venue, city or country,
-  /// and fighters by name or nickname (`mma_search`). Not saved for offline use.
+  /// and fighters by name or nickname (`mma_search`). Not saved: a query is
+  /// rarely typed twice, so the screen filters the saved lists when this fails.
   public func search(_ query: String) async throws -> SearchResults {
+    if savedOnly { throw EventsSourceError("Searches are not saved") }
     var request = URLRequest(url: url("rest/v1/rpc/mma_search", [:]), timeoutInterval: 12)
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -179,6 +197,7 @@ public struct SupabaseEventsSource: EventsSource, EventsRefreshing {
   private func rpc<T: Decodable>(_ function: String, _ args: [String: Any]) async throws -> T {
     let endpoint = url("rest/v1/rpc/\(function)", [:])
     let key = url("rest/v1/rpc/\(function)", args.mapValues { "\($0)" })
+    if savedOnly { return try await savedValue(for: key) }
     var request = URLRequest(url: endpoint, timeoutInterval: 12)
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -244,6 +263,7 @@ public struct SupabaseEventsSource: EventsSource, EventsRefreshing {
     _ table: String, _ query: [String: String], kind: CachedRequestKind, page: Int? = nil
   ) async throws -> T {
     let requestUrl = url("rest/v1/\(table)", query)
+    if savedOnly { return try await savedValue(for: requestUrl) }
     var request = URLRequest(url: requestUrl, timeoutInterval: 12)
     authorize(&request)
     let failure: EventsSourceError
@@ -267,6 +287,14 @@ public struct SupabaseEventsSource: EventsSource, EventsRefreshing {
       return value
     }
     throw failure
+  }
+
+  /// The saved response of this exact request, decoded; no network.
+  private func savedValue<T: Decodable>(for requestUrl: URL) async throws -> T {
+    if let saved = await cache?.response(for: requestUrl), let value = try? JSONDecoder().decode(T.self, from: saved) {
+      return value
+    }
+    throw EventsSourceError("Nothing saved for this request")
   }
 
   /// The number at the end of a Sherdog link ("…-Gane-vs-Hokit-114293").
