@@ -94,6 +94,51 @@ public final class EventsRepository: Sendable {
     ) { try await self.source.fighterProfile(fighterUrl) }
   }
 
+  // MARK: Saved copies (no network)
+
+  /// What is saved on the device, returned at once and never waiting on the
+  /// network. Screens show these first, then read the real data behind the
+  /// scenes and swap it in when it differs. Nil when nothing is saved yet.
+
+  public func savedUpcomingEvents() async -> [MmaEvent]? {
+    if let saved = source.savedSource { return try? await saved.upcomingEvents() }
+    return await cache.upcoming()
+  }
+
+  /// Every saved past page from page 1 on (stops at the first missing one).
+  public func savedPastPages() async -> (pages: [Int: [MmaEvent]], hasMore: Bool) {
+    guard let saved = source.savedSource else { return await cachedPastPages() }
+    var pages: [Int: [MmaEvent]] = [:]
+    var hasMore = true
+    var page = 1
+    while let result = try? await saved.pastEvents(page: page) {
+      pages[page] = result.events
+      hasMore = result.hasMore
+      guard hasMore else { break }
+      page += 1
+    }
+    return (pages, hasMore)
+  }
+
+  public func savedEventFights(_ eventUrl: String) async -> [EventFight]? {
+    if let saved = source.savedSource { return try? await saved.eventFights(eventUrl) }
+    return await cache.fights(eventUrl)
+  }
+
+  public func savedFighterProfile(_ fighterUrl: String) async -> FighterProfile? {
+    if let saved = source.savedSource { return try? await saved.fighterProfile(fighterUrl) }
+    return await cache.fighter(fighterUrl)
+  }
+
+  /// A saved event by its link (backend only); nil when not saved or not stored.
+  public func savedEvent(_ eventUrl: String) async -> MmaEvent? {
+    guard let saved = source.savedSource else { return nil }
+    return (try? await saved.event(eventUrl)) ?? nil
+  }
+
+  /// The Browse lists answering from the saved responses only.
+  public var savedBrowser: SupabaseEventsSource? { browser?.saved }
+
   /// Saved entries for the settings screen (with the backend, its saved responses).
   public func cachedRequests() async -> [CachedRequestInfo] {
     if readsFromBackend { await cache.removeNonResponseEntries() }
@@ -111,4 +156,9 @@ public final class EventsRepository: Sendable {
     await save(value)
     return value
   }
+}
+
+extension EventsSource {
+  /// The saved-only view of a Supabase source.
+  fileprivate var savedSource: SupabaseEventsSource? { (self as? SupabaseEventsSource)?.saved }
 }
