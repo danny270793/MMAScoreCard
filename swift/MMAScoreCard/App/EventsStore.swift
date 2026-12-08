@@ -4,7 +4,8 @@ import ScoreCardData
 
 /// Loading / data / error for one resource. A failed refresh keeps the last
 /// good data; `.failed` is only reached when there is nothing to show.
-enum Loadable<T> {
+/// `.loading` is only for a first read with nothing saved on the device.
+enum Loadable<T: Equatable> {
   case loading
   case loaded(T)
   case failed
@@ -14,10 +15,13 @@ enum Loadable<T> {
     return nil
   }
 
-  /// Runs `fetch`; on error keeps what was already loaded.
+  /// Runs `fetch`; on error keeps what was already loaded. Unchanged data
+  /// returns `self`, so the screen isn't redrawn for nothing.
   func reloaded(_ fetch: () async throws -> T) async -> Loadable<T> {
     do {
-      return .loaded(try await fetch())
+      let fresh = try await fetch()
+      if let current = value, current == fresh { return self }
+      return .loaded(fresh)
     } catch {
       return value == nil ? .failed : self
     }
@@ -69,7 +73,11 @@ final class EventsStore {
     if pastStarted { await loadPastPage(1) }
   }
 
+  /// Shows the saved list at once, then reads the backend behind the scenes
+  /// and swaps it in only if it changed. Only a first launch with nothing
+  /// saved shows the loader.
   func loadUpcoming(refresh: Bool = false) async {
+    if upcoming.value == nil, let saved = await repo.savedUpcomingEvents() { upcoming = .loaded(saved) }
     upcoming = await upcoming.reloaded { try await repo.upcomingEvents(refresh: refresh) }
   }
 
@@ -78,11 +86,11 @@ final class EventsStore {
   func loadPast() async {
     guard !pastStarted else { return }
     pastStarted = true
-    let cached = await repo.cachedPastPages()
+    let cached = await repo.savedPastPages()
     pastPages = cached.pages
     pastHasMore = cached.hasMore
     flatten()
-    if pastPages.isEmpty || repo.readsFromBackend { await loadPastPage(1) }
+    if pastPages.isEmpty || repo.readsFromBackend { await loadPastPage(1, background: !pastPages.isEmpty) }
   }
 
   /// Pull-to-refresh: the backend re-reads Sherdog, then page 1 is read again.
@@ -97,17 +105,21 @@ final class EventsStore {
     await loadPastPage((pastPages.keys.max() ?? 0) + 1)
   }
 
-  private func loadPastPage(_ page: Int) async {
-    pastLoading = true
-    defer { pastLoading = false }
+  /// `background`: a revalidation of what is already on screen, so it
+  /// neither shows the loading row nor reports a failure.
+  private func loadPastPage(_ page: Int, background: Bool = false) async {
+    if !background { pastLoading = true }
+    defer { if !background { pastLoading = false } }
     do {
       let result = try await repo.fetchPastPage(page)
-      pastPages[page] = result.events
-      pastHasMore = result.hasMore
       pastFailed = false
+      guard pastPages[page] != result.events || pastHasMore != result.hasMore else { return }
+      pastPages[page] = result.events
+      // Revalidating page 1 must not cut off the later pages already shown.
+      if !background || pastPages.keys.max() == page { pastHasMore = result.hasMore }
       flatten()
     } catch {
-      pastFailed = true
+      if !background { pastFailed = true }
     }
   }
 
