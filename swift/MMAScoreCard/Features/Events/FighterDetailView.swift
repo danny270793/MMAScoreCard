@@ -8,6 +8,7 @@ struct FighterDetailView: View {
   @Environment(EventsStore.self) private var store
   let route: FighterRoute
   @State private var profile: Loadable<FighterProfile> = .loading
+  @State private var synced = false
 
   var body: some View {
     Group {
@@ -31,7 +32,13 @@ struct FighterDetailView: View {
       }
     }
     .refreshable { await load(refresh: true) }
-    .task { if profile.value == nil { await load(refresh: false) } }
+    .task {
+      // The saved profile shows at once; the backend is read behind it, once per visit.
+      guard !synced else { return }
+      synced = true
+      if profile.value == nil, let saved = await store.repo.savedFighterProfile(route.url) { profile = .loaded(saved) }
+      await load(refresh: false)
+    }
   }
 
   private func content(_ p: FighterProfile) -> some View {
@@ -245,20 +252,33 @@ struct EventLoaderView: View {
   @Environment(EventsStore.self) private var store
   let route: EventRoute
   @State private var event: Loadable<MmaEvent?> = .loading
+  @State private var started = false
 
   var body: some View {
-    switch event {
-    case .loading:
-      ProgressView().task { await load() }
-    case .failed:
-      ContentUnavailableView(L("eventNotAvailableTitle"), systemImage: "calendar.badge.exclamationmark")
-    case .loaded(let found?):
-      EventDetailView(event: found)
-    case .loaded(nil):
-      ContentUnavailableView(
-        L("eventNotAvailableTitle"), systemImage: "calendar.badge.exclamationmark",
-        description: Text(L("eventNotAvailableMessage")))
+    Group {
+      switch event {
+      case .loading:
+        ProgressView()
+      case .failed:
+        ContentUnavailableView(L("eventNotAvailableTitle"), systemImage: "calendar.badge.exclamationmark")
+      case .loaded(let found?):
+        EventDetailView(event: found)
+      case .loaded(nil):
+        ContentUnavailableView(
+          L("eventNotAvailableTitle"), systemImage: "calendar.badge.exclamationmark",
+          description: Text(L("eventNotAvailableMessage")))
+      }
     }
+    .task { await start() }
+  }
+
+  /// Shows the saved event at once when there is one; the first read of an
+  /// event never opened before still shows the spinner.
+  private func start() async {
+    guard !started else { return }
+    started = true
+    if let saved = await store.repo.savedEvent(route.url) { event = .loaded(saved) }
+    await load()
   }
 
   private func load() async {
