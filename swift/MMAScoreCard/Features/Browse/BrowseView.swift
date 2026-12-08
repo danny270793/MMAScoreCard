@@ -144,8 +144,17 @@ struct BrowseListView: View {
   }
 
   private func reload(_ q: String) async {
-    page = 0
-    hasMore = true
+    // The saved list shows at once while the server is read behind it. Paging
+    // on only starts once the real first page is in.
+    if let saved = try? await store.repo.savedBrowser?.browse(kind, query: q, sort: sort, page: 1) {
+      guard !Task.isCancelled else { return }
+      items = saved
+      page = 1
+      hasMore = false
+    } else {
+      page = 0
+      hasMore = true
+    }
     await loadPage(1, q, replacing: true)
   }
 
@@ -156,15 +165,15 @@ struct BrowseListView: View {
     do {
       let rows = try await browser.browse(kind, query: q, sort: sort, page: next)
       guard !Task.isCancelled else { return }
-      items = replacing ? rows : items + rows
+      if !replacing || items != rows { items = replacing ? rows : items + rows }
       page = next
       hasMore = rows.count == SupabaseEventsSource.browsePageSize
       failed = false
     } catch {
       guard !Task.isCancelled else { return }
-      if replacing { items = [] }
+      // A failed refresh keeps the saved rows on screen.
+      if replacing && items.isEmpty { failed = true }
       hasMore = false
-      failed = true
     }
   }
 }
@@ -227,7 +236,24 @@ struct BrowseItemView: View {
       }
     }
     .refreshable { await loadPage(1) }
-    .task { if page == 0 { await loadPage(1) } }
+    .task {
+      guard page == 0 else { return }
+      // The saved page shows at once while the server is read behind it.
+      if let saved = store.repo.savedBrowser {
+        if route.kind.listsEvents {
+          if let rows = try? await saved.browseEvents(route.kind, id: route.item.id, page: 1) {
+            events = rows
+            page = 1
+            hasMore = false
+          }
+        } else if let rows = try? await saved.browseFights(route.kind, id: route.item.id, page: 1) {
+          fights = rows
+          page = 1
+          hasMore = false
+        }
+      }
+      await loadPage(1)
+    }
   }
 
   private func loadPage(_ next: Int) async {
@@ -238,11 +264,11 @@ struct BrowseItemView: View {
       let count: Int
       if route.kind.listsEvents {
         let rows = try await browser.browseEvents(route.kind, id: route.item.id, page: next)
-        events = next == 1 ? rows : events + rows
+        if next != 1 || events != rows { events = next == 1 ? rows : events + rows }
         count = rows.count
       } else {
         let rows = try await browser.browseFights(route.kind, id: route.item.id, page: next)
-        fights = next == 1 ? rows : fights + rows
+        if next != 1 || fights != rows { fights = next == 1 ? rows : fights + rows }
         count = rows.count
       }
       page = next
@@ -251,7 +277,7 @@ struct BrowseItemView: View {
     } catch {
       page = max(page, 1)
       hasMore = false
-      failed = true
+      failed = events.isEmpty && fights.isEmpty
     }
   }
 }
