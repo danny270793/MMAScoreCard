@@ -554,6 +554,9 @@
         }
       }
     },
+    "Danny Vaca" : {
+
+    },
     "durationHoursMinutes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1336,23 +1339,6 @@
         }
       }
     },
-    "historySeeEvent" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "See event"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ver evento"
-          }
-        }
-      }
-    },
     "fightSeeFighterNamed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1366,6 +1352,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ver a %@"
+          }
+        }
+      }
+    },
+    "historySeeEvent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See event"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver evento"
           }
         }
       }
