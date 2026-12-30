@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Contact block for About screens: name, email, photo, and public profiles.
@@ -20,7 +21,8 @@ class DeveloperInfoSection extends StatelessWidget {
 
   static const name = 'Danny Vaca';
   static const email = 'danny270793@icloud.com';
-  static const photoUrl = 'https://github.com/danny270793.png?size=200';
+  static const photoUrl =
+      'https://danny270793.github.io/astro/profile.BnB2PHPK_1xtFya.webp';
   static const githubUrl = 'https://github.com/danny270793';
   static const websiteUrl = 'https://danny270793.github.io/';
   static const youtubeUrl =
@@ -35,11 +37,11 @@ class DeveloperInfoSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final links = <(IconData, String, String)>[
-      (Icons.code, githubLabel, githubUrl),
-      (Icons.language, websiteLabel, websiteUrl),
-      (Icons.play_circle_outline, youtubeLabel, youtubeUrl),
-      (Icons.work_outline, linkedinLabel, linkedinUrl),
+    final links = <(FaIconData, String, String)>[
+      (FontAwesomeIcons.github, githubLabel, githubUrl),
+      (FontAwesomeIcons.youtube, youtubeLabel, youtubeUrl),
+      (FontAwesomeIcons.linkedin, linkedinLabel, linkedinUrl),
+      (FontAwesomeIcons.globe, websiteLabel, websiteUrl),
     ];
 
     return Column(
@@ -93,7 +95,7 @@ class DeveloperInfoSection extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Row(
                 children: [
-                  Icon(link.$1, color: scheme.primary),
+                  FaIcon(link.$1, color: scheme.primary),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(
